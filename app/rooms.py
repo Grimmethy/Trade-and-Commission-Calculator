@@ -260,16 +260,20 @@ async def add_qty(room_id: int, item_id: int, delta: int) -> None:
     await _update_row("rooms", room_id, {}, touch_updated_at=True)  # also commits the UPDATE above
 
 
-async def get_item(item_id: int) -> dict | None:
+async def get_item(item_id: int, room_id: int) -> dict | None:
     db = get_db()
     row = await (
-        await db.execute("SELECT * FROM items WHERE id = ?", (item_id,))
+        await db.execute(
+            "SELECT * FROM items WHERE id = ? AND room_id = ? AND commission_id IS NULL",
+            (item_id, room_id),
+        )
     ).fetchone()
     return dict(row) if row else None
 
 
 async def edit_item(
     item_id: int,
+    room_id: int,
     qty: int | None = None,
     unit_price: float | None = None,
     name: str | None = None,
@@ -284,12 +288,23 @@ async def edit_item(
         fields["name"] = name
     if condition is not None:
         fields["condition"] = condition
-    await _update_row("items", item_id, fields)
-
-
-async def remove_item(item_id: int) -> None:
+    if not fields:
+        return
     db = get_db()
-    await db.execute("DELETE FROM items WHERE id = ?", (item_id,))
+    set_clause = ", ".join(f"{k} = ?" for k in fields)
+    values = list(fields.values()) + [item_id, room_id]
+    await db.execute(
+        f"UPDATE items SET {set_clause} WHERE id = ? AND room_id = ? AND commission_id IS NULL",
+        values,
+    )
+
+
+async def remove_item(item_id: int, room_id: int) -> None:
+    db = get_db()
+    await db.execute(
+        "DELETE FROM items WHERE id = ? AND room_id = ? AND commission_id IS NULL",
+        (item_id, room_id),
+    )
     await db.commit()
 
 
