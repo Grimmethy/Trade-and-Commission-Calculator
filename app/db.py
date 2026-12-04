@@ -179,6 +179,10 @@ async def _migrate_existing_columns() -> None:
         ("rooms", "commission_rate", "REAL NOT NULL DEFAULT 0.40"),
         ("rooms", "commission_base", "REAL NOT NULL DEFAULT 0"),
         ("rooms", "commission_flat_amount", "REAL NOT NULL DEFAULT 0"),
+        ("catalog_items", "last_verified_at", "TEXT"),
+        ("catalog_items", "price_status", "TEXT CHECK (price_status IN ('verified','stale','dead','renamed'))"),
+        ("catalog_items", "previous_price", "REAL"),
+        ("catalog_items", "previous_link", "TEXT"),
     ]
     for table, column, ddl in migrations:
         existing = await (await _db.execute(f"PRAGMA table_info({table})")).fetchall()
