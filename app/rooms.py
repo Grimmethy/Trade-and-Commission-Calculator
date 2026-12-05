@@ -299,13 +299,14 @@ async def edit_item(
     )
 
 
-async def remove_item(item_id: int, room_id: int) -> None:
+async def remove_item(item_id: int, room_id: int) -> bool:
     db = get_db()
-    await db.execute(
+    cursor = await db.execute(
         "DELETE FROM items WHERE id = ? AND room_id = ? AND commission_id IS NULL",
         (item_id, room_id),
     )
     await db.commit()
+    return cursor.rowcount > 0
 
 
 async def remove_room(code: str) -> bool:

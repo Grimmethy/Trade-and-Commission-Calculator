@@ -89,12 +89,14 @@ async def _handle_message(room_id: int, msg_type: str, payload: dict) -> None:
     if msg_type == "add_item":
         await _handle_add_item(room, payload)
     elif msg_type == "edit_item":
-        await _handle_edit_item(payload)
+        await _handle_edit_item(payload, room_id)
     elif msg_type == "remove_item":
         item_id = payload.get("item_id")
         if item_id is None:
             raise ValueError("item_id is required")
-        await rooms_service.remove_item(item_id)
+        removed = await rooms_service.remove_item(item_id, room_id)
+        if not removed:
+            raise ValueError("Item not found")
     elif msg_type == "set_cash":
         side = payload.get("side")
         amount = payload.get("amount")
@@ -251,7 +253,7 @@ async def _handle_add_item(room, payload: dict) -> None:
         await _log_coverage_gap(room.code, payload.get("faction_hint"), name, unit_price)
 
 
-async def _handle_edit_item(payload: dict) -> None:
+async def _handle_edit_item(payload: dict, room_id: int) -> None:
     item_id = payload.get("item_id")
     if item_id is None:
         raise ValueError("item_id is required")
@@ -274,9 +276,9 @@ async def _handle_edit_item(payload: dict) -> None:
         # explicit unit_price, that wins instead — condition still gets persisted
         # (so a future condition change re-baselines from the right multiplier),
         # but we don't second-guess a price someone typed directly.
-        current = await rooms_service.get_item(item_id)
+        current = await rooms_service.get_item(item_id, room_id)
         if current is None:
             raise ValueError("Item not found")
         unit_price = rebaseline_condition(current["unit_price"], current["condition"], condition)
 
-    await rooms_service.edit_item(item_id, qty=qty, unit_price=unit_price, name=name, condition=condition)
+    await rooms_service.edit_item(item_id, room_id, qty=qty, unit_price=unit_price, name=name, condition=condition)
