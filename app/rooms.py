@@ -297,6 +297,7 @@ async def edit_item(
         f"UPDATE items SET {set_clause} WHERE id = ? AND room_id = ? AND commission_id IS NULL",
         values,
     )
+    await db.commit()
 
 
 async def remove_item(item_id: int, room_id: int) -> bool:
