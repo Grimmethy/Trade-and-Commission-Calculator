@@ -123,7 +123,12 @@ async def add_commission_item_by_inventory(code: str, inventory_code: str = Form
 
 @router.post("/commissions/{code}/items/{item_id}/delete")
 async def delete_commission_item(code: str, item_id: int):
-    await commissions_service.remove_commission_item(item_id)
+    commission = await commissions_service.get_commission(code)
+    if commission is None:
+        raise HTTPException(status_code=404, detail="Commission not found")
+    if not any(i.id == item_id for i in commission.items):
+        raise HTTPException(status_code=404, detail="Item not found on this commission")
+    await commissions_service.remove_commission_item(item_id, commission.id)
     return RedirectResponse(url=f"/commissions/{code}", status_code=303)
 
 
