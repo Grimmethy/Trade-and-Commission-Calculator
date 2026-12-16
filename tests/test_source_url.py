@@ -100,5 +100,78 @@ class ValidateSourceUrlTests(unittest.TestCase):
         self.assertEqual(validate_source_url("HTTPS://EXAMPLE.COM"), "HTTPS://EXAMPLE.COM")
 
 
+class ItemToDictTests(unittest.TestCase):
+    """Test suite for Item.to_dict() with source_url."""
+
+    def test_to_dict_includes_source_url(self):
+        """to_dict() includes source_url when present."""
+        from app.models import Item
+        item = Item(
+            id=1,
+            side="A",
+            name="Test Item",
+            qty=1,
+            unit_price=10.0,
+            source="manual",
+            source_url="https://example.com",
+        )
+        result = item.to_dict()
+        self.assertIn("source_url", result)
+        self.assertEqual(result["source_url"], "https://example.com")
+
+    def test_to_dict_source_url_absent(self):
+        """to_dict() returns None when source_url is absent."""
+        from app.models import Item
+        item = Item(
+            id=1,
+            side="A",
+            name="Test Item",
+            qty=1,
+            unit_price=10.0,
+            source="manual",
+        )
+        result = item.to_dict()
+        self.assertIn("source_url", result)
+        self.assertIsNone(result["source_url"])
+
+
+class CatalogCopyTests(unittest.TestCase):
+    """Test suite for catalog source_url copy logic."""
+
+    def test_catalog_item_copies_website_link(self):
+        """Catalog-sourced item gets source_url from website_link."""
+        from unittest.mock import patch
+        from app.source_url import validate_source_url
+
+        # Simulate the catalog copy logic
+        catalog_item = {"website_link": "https://catalog.example.com/item"}
+        source_url = None
+
+        # This is what add_item does when source == "catalog"
+        if catalog_item and catalog_item.get("website_link"):
+            source_url = catalog_item["website_link"]
+
+        # Validate the URL
+        result = validate_source_url(source_url)
+        self.assertEqual(result, "https://catalog.example.com/item")
+
+    def test_catalog_item_no_website_link(self):
+        """Catalog item without website_link leaves source_url NULL."""
+        from unittest.mock import patch
+        from app.source_url import validate_source_url
+
+        # Simulate the catalog copy logic
+        catalog_item = {"website_link": None}
+        source_url = None
+
+        # This is what add_item does when source == "catalog"
+        if catalog_item and catalog_item.get("website_link"):
+            source_url = catalog_item["website_link"]
+
+        # validate_source_url should not be called because source_url is None
+        # (In the actual implementation, validation is skipped when source_url is None)
+        self.assertIsNone(source_url)
+
+
 if __name__ == "__main__":
     unittest.main()

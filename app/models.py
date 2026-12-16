@@ -40,6 +40,7 @@ class Item:
             "verify_note": self.verify_note,
             "inventory_code": self.inventory_code,
             "inventory_stock": self.inventory_stock,
+            "source_url": self.source_url,
         }
 
 
