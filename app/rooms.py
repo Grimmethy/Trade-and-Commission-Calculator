@@ -3,8 +3,15 @@ import secrets
 import sqlite3
 import string
 
+from datetime import datetime, timezone
+
+from app import room_prune
 from app.db import get_db, update_row as _update_row
 from app.models import Item, Room
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
 
 ALPHABET = string.ascii_lowercase + string.digits
 RESERVED_ROOM_CODES = ("side-a", "side-b")     # obvious defaults: a trade must never sit at a guessable address
@@ -18,12 +25,14 @@ def slugify(text: str) -> str:
 
 async def create_room() -> Room:
     db = get_db()
+    await room_prune.prune_expired(db, _now())
     for _ in range(10):
         code = "".join(secrets.choice(ALPHABET) for _ in range(5))
         try:
             cursor = await db.execute(
                 "INSERT INTO rooms (code) VALUES (?)", (code,)
             )
+            await room_prune.mark_empty(db, cursor.lastrowid, _now())
             await db.commit()
             return Room(
                 id=cursor.lastrowid,
@@ -227,7 +236,9 @@ async def add_item(
         (room_id, side, name, qty, unit_price, source, catalog_item_id, box_price, models_per_box, condition,
          inventory_code, inventory_stock),
     )
+    await room_prune.clear_marker(db, room_id)
     await _update_row("rooms", room_id, {}, touch_updated_at=True)  # also commits the INSERT above
+    await room_prune.prune_expired(db, _now())
     return cursor.lastrowid
 
 
@@ -289,8 +300,18 @@ async def edit_item(
 
 async def remove_item(item_id: int) -> None:
     db = get_db()
+    row = await (
+        await db.execute("SELECT room_id FROM items WHERE id = ?", (item_id,))
+    ).fetchone()
     await db.execute("DELETE FROM items WHERE id = ?", (item_id,))
+    if row is not None:
+        left = await (
+            await db.execute("SELECT COUNT(*) FROM items WHERE room_id = ?", (row["room_id"],))
+        ).fetchone()
+        if left[0] == 0:
+            await room_prune.mark_empty(db, row["room_id"], _now())
     await db.commit()
+    await room_prune.prune_expired(db, _now())
 
 
 async def remove_room(code: str) -> bool:
