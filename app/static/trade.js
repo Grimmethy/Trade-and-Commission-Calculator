@@ -64,7 +64,7 @@
     ];
     for (const el of lockable) el.disabled = offline;
     const rowControls = document.querySelectorAll(
-      ".item-row input, .item-row select, .remove-btn, .add-item-form input, .add-item-form select, .add-item-form button"
+      ".item-row input, .item-row select, .remove-btn, .add-item-form input, .add-item-form select, .add-item-form button, .manual-url"
     );
     for (const el of rowControls) el.disabled = offline;
     for (const el of [labelAEl, labelBEl, roomCodeEl]) {
@@ -233,6 +233,24 @@
       const nameSpan = document.createElement("span");
       nameSpan.className = "item-name";
       nameSpan.textContent = item.name;
+      let nameEl = nameSpan;
+      if (item.source_url) {
+        let safeUrl = null;
+        try {
+          const parsed = new URL(item.source_url);
+          if (parsed.protocol === "http:" || parsed.protocol === "https:") safeUrl = parsed.href;
+        } catch (_) {
+          safeUrl = null;
+        }
+        if (safeUrl) {
+          const link = document.createElement("a");
+          link.href = safeUrl;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.appendChild(nameSpan);
+          nameEl = link;
+        }
+      }
 
       const qtyInput = document.createElement("input");
       qtyInput.type = "number";
@@ -285,7 +303,7 @@
         send("remove_item", { item_id: item.id });
       });
 
-      li.append(nameSpan, qtyInput, kitSpan, conditionSelect, priceInput, lineTotal, removeBtn);
+      li.append(nameEl, qtyInput, kitSpan, conditionSelect, priceInput, lineTotal, removeBtn);
       listEl.appendChild(li);
     }
   }
