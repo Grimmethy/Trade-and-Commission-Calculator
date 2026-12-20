@@ -1,6 +1,10 @@
 # trade-calculator: repo map
 
 <!-- wiki-index:start -->
+## Written about this repo
+
+- [[doc/agents/codebase-map]]
+
 ## Areas
 
 - [[doc/index/trade-calculator-root|./]] -- 11 files
@@ -11,6 +15,7 @@
 - [[doc/index/trade-calculator-app-templates|app/templates/]] -- 7 files
 - [[doc/index/trade-calculator-data|data/]] -- 1 file
 - [[doc/index/trade-calculator-docs-2|docs/]] -- 1 file
+- [[doc/index/trade-calculator-docs-agents|docs/agents/]] -- 1 file
 - [[doc/index/trade-calculator-scripts|scripts/]] -- 3 files
 - [[doc/index/trade-calculator-scripts-systemd|scripts/systemd/]] -- 1 file
 - [[doc/index/trade-calculator-task-logs|task-logs/]] -- 1 file
