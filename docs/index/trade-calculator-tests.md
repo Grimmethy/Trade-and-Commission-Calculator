@@ -7,6 +7,7 @@ Back to the [[doc/index/trade-calculator|repo map]].
 
 - `tests/test_add_item_form_template.py` -- It contains Python unittest tests that parse an HTML template and verify its structural properties.
 - `tests/test_catalog_price_schema.py` -- Tests that catalog_items gains four new columns via idempotent migrations with a CHECK constraint on price_status.
+- `tests/test_catalog_refresh_diff_template.py` -- A Python unittest file that renders the catalog refresh diff template with Jinja2 to verify its output.
 - `tests/test_commission_inventory.py` -- It contains Python unit tests for adding inventory items to commissions by code or name.
 - `tests/test_commission_verify.py` -- Tests commission sheet returned checkbox, note saving, progress count, and read-only public state.
 - `tests/test_db_source_url.py` -- Tests that the items table has a nullable source_url column and that old rows read as null.
