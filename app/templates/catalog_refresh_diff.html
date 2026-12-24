@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#111111" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <title>Trade Calculator — Catalog Price Changes</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <style>
+    @media (max-width: 23.4375rem) {
+      .refresh-diff thead { display: none; }
+      .refresh-diff, .refresh-diff tbody, .refresh-diff tr, .refresh-diff td {
+        display: block; width: 100%;
+      }
+      .refresh-diff tr {
+        border: 1px solid #888; border-radius: 0.4rem;
+        margin-bottom: 0.6rem; padding: 0.4rem;
+      }
+      .refresh-diff td { border: none; padding: 0.15rem 0; }
+      .refresh-diff td::before {
+        content: attr(data-label) ": ";
+        font-weight: bold; margin-right: 0.3rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="refresh-diff-page">
+    <h1>Catalog price changes</h1>
+    <p><a href="/">&larr; Back</a></p>
+
+    <p>{{ pending_count }} pending &middot; last verified {{ last_verified or "—" }}</p>
+
+    {% if error %}
+    <p class="share-hint" role="alert">{{ error }}</p>
+    {% endif %}
+
+    {% if not rows and not error %}
+    <p class="share-hint">No pending changes.</p>
+    {% endif %}
+
+    <form method="post" action="/catalog/refresh-diff/apply">
+      {% if rows %}
+      <table class="refresh-diff">
+        <thead>
+          <tr>
+            <th scope="col"><span class="sr-only">Select</span></th>
+            <th scope="col">Item</th>
+            <th scope="col">Old</th>
+            <th scope="col">New</th>
+            <th scope="col">% change</th>
+            <th scope="col">Status</th>
+            <th scope="col">Room lines</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td data-label="Select">
+              <input type="checkbox" name="item_id" value="{{ row.catalog_item_id }}"
+                     onchange="document.getElementById('apply-btn').disabled = !document.querySelector('input[name=item_id]:checked')" />
+            </td>
+            <td data-label="Item">{{ row.name }}</td>
+            <td data-label="Old">{% if row.old_price is none %}—{% else %}${{ "%.2f"|format(row.old_price) }}{% endif %}</td>
+            <td data-label="New">${{ "%.2f"|format(row.new_price) }}</td>
+            <td data-label="% change">{% if row.pct_change is none %}—{% else %}{{ "%.1f"|format(row.pct_change) }}%{% endif %}</td>
+            <td data-label="Status">{{ row.status }}</td>
+            <td data-label="Room lines">{{ row.room_line_count }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+
+      <button type="submit" id="apply-btn" disabled>Apply</button>
+    </form>
+  </main>
+</body>
+</html>

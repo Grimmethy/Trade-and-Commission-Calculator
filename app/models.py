@@ -17,6 +17,7 @@ class Item:
     verify_note: str | None = None
     inventory_code: str | None = None
     inventory_stock: int | None = None
+    source_url: str | None = None
 
     @property
     def line_total(self) -> float:
@@ -39,6 +40,7 @@ class Item:
             "verify_note": self.verify_note,
             "inventory_code": self.inventory_code,
             "inventory_stock": self.inventory_stock,
+            "source_url": self.source_url,
         }
 
 

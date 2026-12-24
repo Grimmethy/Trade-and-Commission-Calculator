@@ -234,6 +234,8 @@ async def _handle_add_item(room, payload: dict) -> None:
 
     unit_price = apply_condition(float(unit_price), condition)
 
+    source_url = payload.get("source_url")
+
     await rooms_service.add_item(
         room_id=room.id,
         side=side,
@@ -247,6 +249,7 @@ async def _handle_add_item(room, payload: dict) -> None:
         condition=condition,
         inventory_code=inventory_code,
         inventory_stock=inventory_stock,
+        source_url=source_url,
     )
 
     if source == "manual" and inventory_code is None:
