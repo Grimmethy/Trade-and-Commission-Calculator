@@ -1,6 +1,7 @@
 '''Empty rooms are pruned seven days after they last became empty; rooms with items are never pruned.'''
 import tempfile
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -77,6 +78,14 @@ class RoomPruneTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await self._exists(room.id))
         self.assertEqual(await room_prune.prune_expired(self.conn, removed_at + timedelta(days=8)), [room.id])
         self.assertFalse(await self._exists(room.id))
+
+    async def test_forced_log_failure_rolls_back_and_keeps_room(self):
+        room = await rooms.create_room()
+        await self._set_empty_since(room.id, START)
+        with mock.patch.object(room_prune.logger, 'info', side_effect=OSError('log disk full')):
+            deleted = await room_prune.prune_expired(self.conn, START + timedelta(days=7))
+        self.assertEqual(deleted, [])
+        self.assertTrue(await self._exists(room.id))
 
     def test_module_has_no_timer_or_sleep(self):
         source = Path(room_prune.__file__).read_text()
