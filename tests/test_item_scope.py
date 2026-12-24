@@ -21,7 +21,7 @@ from app.main import app as fastapi_app
 
 
 class _Base(unittest.IsolatedAsyncioTestCase):
-    """Shared DB lifecycle: temp sqlite, torn down after the test."""
+    """Shared DB lifecycle: temp sqlite, connection closed after the test."""
 
     async def asyncSetUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -30,8 +30,11 @@ class _Base(unittest.IsolatedAsyncioTestCase):
         await db.init_db()
 
     async def asyncTearDown(self):
-        # Leave db._db alive so sibling tests in this process can still read
-        # the same temp DB; only restore the path and nuke the temp dir.
+        # Close the aiosqlite connection (its worker thread keeps the process
+        # alive otherwise), then restore the path and remove the temp dir.
+        if db._db is not None:
+            await db._db.close()
+            db._db = None
         db.DATABASE_PATH = self._old
         self._tmp.cleanup()
 
@@ -62,6 +65,8 @@ class _Base(unittest.IsolatedAsyncioTestCase):
         return commission, item_id
 
     def _ws_client(self):
+        # Not used as a context manager: entering `with TestClient(...)` runs the
+        # app lifespan, whose shutdown closes the shared DB connection.
         return TestClient(fastapi_app)
 
 
@@ -72,19 +77,18 @@ class CrossRoomWebSocketTests(_Base):
         room_a, item_a = await self._make_room_with_item(name="A-thing")
         room_b, item_b = await self._make_room_with_item(name="B-thing")
 
-        with self._ws_client() as c:
-            with c.websocket_connect(f"/ws/{room_a.code}") as ws:
-                ws.receive_json()  # initial full_state
-                # Send a valid condition without unit_price to force the
-                # Item-not-found validation path inside _handle_edit_item.
-                ws.send_json({"type": "edit_item", "payload": {"item_id": item_b, "condition": "assembled"}})
-                err = ws.receive_json()
+        c = self._ws_client()
+        with c.websocket_connect(f"/ws/{room_a.code}") as ws:
+            ws.receive_json()  # initial full_state
+            # Send a valid condition without unit_price to force the
+            # Item-not-found validation path inside _handle_edit_item.
+            ws.send_json({"type": "edit_item", "payload": {"item_id": item_b, "condition": "assembled"}})
+            err = ws.receive_json()
 
         self.assertEqual(err["type"], "error")
         self.assertEqual(err["payload"]["message"], "Item not found")
 
         # Room B's item is untouched.
-        await db.init_db()
         after = await rooms.get_item(item_b, room_b.id)
         self.assertIsNotNone(after)
         self.assertEqual(after["qty"], 2)
@@ -94,17 +98,16 @@ class CrossRoomWebSocketTests(_Base):
         room_a, item_a = await self._make_room_with_item(name="A-thing")
         room_b, item_b = await self._make_room_with_item(name="B-thing")
 
-        with self._ws_client() as c:
-            with c.websocket_connect(f"/ws/{room_a.code}") as ws:
-                ws.receive_json()  # initial full_state
-                ws.send_json({"type": "remove_item", "payload": {"item_id": item_b}})
-                err = ws.receive_json()
+        c = self._ws_client()
+        with c.websocket_connect(f"/ws/{room_a.code}") as ws:
+            ws.receive_json()  # initial full_state
+            ws.send_json({"type": "remove_item", "payload": {"item_id": item_b}})
+            err = ws.receive_json()
 
         self.assertEqual(err["type"], "error")
         self.assertEqual(err["payload"]["message"], "Item not found")
 
         # Room B's item still exists.
-        await db.init_db()
         after = await rooms.get_item(item_b, room_b.id)
         self.assertIsNotNone(after)
         self.assertEqual(after["name"], "B-thing")
@@ -113,17 +116,16 @@ class CrossRoomWebSocketTests(_Base):
         room_a, item_a = await self._make_room_with_item(name="A-thing")
         _commission, item_c = await self._make_commission_with_item(name="Paint")
 
-        with self._ws_client() as c:
-            with c.websocket_connect(f"/ws/{room_a.code}") as ws:
-                ws.receive_json()  # initial full_state
-                ws.send_json({"type": "edit_item", "payload": {"item_id": item_c, "condition": "assembled"}})
-                err = ws.receive_json()
+        c = self._ws_client()
+        with c.websocket_connect(f"/ws/{room_a.code}") as ws:
+            ws.receive_json()  # initial full_state
+            ws.send_json({"type": "edit_item", "payload": {"item_id": item_c, "condition": "assembled"}})
+            err = ws.receive_json()
 
         self.assertEqual(err["type"], "error")
         self.assertEqual(err["payload"]["message"], "Item not found")
 
         # Commission item is untouched: commission_id still set, qty unchanged.
-        await db.init_db()
         row = await (await db.get_db().execute(
             "SELECT commission_id, qty FROM items WHERE id = ?", (item_c,)
         )).fetchone()
@@ -135,17 +137,16 @@ class CrossRoomWebSocketTests(_Base):
         room_a, item_a = await self._make_room_with_item(name="A-thing")
         _commission, item_c = await self._make_commission_with_item(name="Paint")
 
-        with self._ws_client() as c:
-            with c.websocket_connect(f"/ws/{room_a.code}") as ws:
-                ws.receive_json()  # initial full_state
-                ws.send_json({"type": "remove_item", "payload": {"item_id": item_c}})
-                err = ws.receive_json()
+        c = self._ws_client()
+        with c.websocket_connect(f"/ws/{room_a.code}") as ws:
+            ws.receive_json()  # initial full_state
+            ws.send_json({"type": "remove_item", "payload": {"item_id": item_c}})
+            err = ws.receive_json()
 
         self.assertEqual(err["type"], "error")
         self.assertEqual(err["payload"]["message"], "Item not found")
 
         # Commission item still exists in the DB.
-        await db.init_db()
         row = await (await db.get_db().execute(
             "SELECT id, commission_id FROM items WHERE id = ?", (item_c,)
         )).fetchone()
@@ -159,14 +160,12 @@ class InRoomWebSocketTests(_Base):
     async def test_edit_own_item_succeeds(self):
         room, item_id = await self._make_room_with_item(name="Widget", qty=2, price=10.0)
 
-        with self._ws_client() as c:
-            with c.websocket_connect(f"/ws/{room.code}") as ws:
-                ws.receive_json()  # initial full_state
-                ws.send_json({"type": "edit_item", "payload": {"item_id": item_id, "qty": 5, "name": "Gadget"}})
-                msg = ws.receive_json()
+        c = self._ws_client()
+        with c.websocket_connect(f"/ws/{room.code}") as ws:
+            ws.receive_json()  # initial full_state
+            ws.send_json({"type": "edit_item", "payload": {"item_id": item_id, "qty": 5, "name": "Gadget"}})
+            msg = ws.receive_json()
 
-        # Reinitialize DB since TestClient may have closed the connection.
-        await db.init_db()
         updated = await rooms.get_item(item_id, room.id)
         self.assertIsNotNone(updated)
         self.assertEqual(updated["qty"], 5)
@@ -175,13 +174,12 @@ class InRoomWebSocketTests(_Base):
     async def test_remove_own_item_succeeds(self):
         room, item_id = await self._make_room_with_item(name="Widget")
 
-        with self._ws_client() as c:
-            with c.websocket_connect(f"/ws/{room.code}") as ws:
-                ws.receive_json()  # initial full_state
-                ws.send_json({"type": "remove_item", "payload": {"item_id": item_id}})
-                msg = ws.receive_json()
+        c = self._ws_client()
+        with c.websocket_connect(f"/ws/{room.code}") as ws:
+            ws.receive_json()  # initial full_state
+            ws.send_json({"type": "remove_item", "payload": {"item_id": item_id}})
+            msg = ws.receive_json()
 
-        await db.init_db()
         after = await rooms.get_item(item_id, room.id)
         self.assertIsNone(after)
 
