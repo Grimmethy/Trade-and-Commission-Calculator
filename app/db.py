@@ -81,6 +81,7 @@ CREATE TABLE IF NOT EXISTS items (
     verify_note       TEXT,
     inventory_code    TEXT,
     inventory_stock   INTEGER,
+    source_url        TEXT DEFAULT NULL,
     created_at        TEXT NOT NULL DEFAULT (datetime('now')),
     CHECK ((room_id IS NOT NULL) + (commission_id IS NOT NULL) = 1)
 );
@@ -171,6 +172,7 @@ async def _migrate_existing_columns() -> None:
         ("items", "condition", "TEXT NOT NULL DEFAULT 'assembled'"),
         ("items", "inventory_code", "TEXT"),
         ("items", "inventory_stock", "INTEGER"),
+        ("items", "source_url", "TEXT DEFAULT NULL"),
         ("rooms", "trade_venue", "TEXT NOT NULL DEFAULT 'direct'"),
         ("rooms", "in_person_differential", "REAL NOT NULL DEFAULT 0.20"),
         ("rooms", "online_differential", "REAL NOT NULL DEFAULT 0.40"),
@@ -224,6 +226,7 @@ async def _migrate_items_table_for_commissions() -> None:
             verify_note       TEXT,
             inventory_code    TEXT,
             inventory_stock   INTEGER,
+            source_url        TEXT DEFAULT NULL,
             created_at        TEXT NOT NULL DEFAULT (datetime('now')),
             CHECK ((room_id IS NOT NULL) + (commission_id IS NOT NULL) = 1)
         )
@@ -234,10 +237,10 @@ async def _migrate_items_table_for_commissions() -> None:
         INSERT INTO items_new
             (id, room_id, commission_id, side, name, qty, unit_price, source,
              catalog_item_id, box_price, models_per_box, condition, sort_order,
-             verified, verify_note, inventory_code, inventory_stock, created_at)
+             verified, verify_note, inventory_code, inventory_stock, source_url, created_at)
         SELECT id, room_id, NULL, side, name, qty, unit_price, source,
                catalog_item_id, box_price, models_per_box, condition, sort_order,
-               0, NULL, inventory_code, inventory_stock, created_at
+               0, NULL, inventory_code, inventory_stock, source_url, created_at
         FROM items
         """
     )

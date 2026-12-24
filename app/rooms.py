@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from app import room_prune
 from app.db import get_db, update_row as _update_row
 from app.models import Item, Room
+from app.source_url import validate_source_url
 
 
 def _now() -> datetime:
@@ -224,17 +225,34 @@ async def add_item(
     condition: str = "assembled",
     inventory_code: str | None = None,
     inventory_stock: int | None = None,
+    source_url: str | None = None,
 ) -> int:
+    # Copy website_link from catalog if item is from catalog
+    if source == "catalog" and catalog_item_id is not None:
+        from app.catalog import get_catalog_item
+        catalog_item = await get_catalog_item(catalog_item_id)
+        if catalog_item and catalog_item.get("website_link"):
+            source_url = catalog_item["website_link"]
+        else:
+            source_url = None
+
+    # Validate source_url if provided
+    if source_url:
+        try:
+            source_url = validate_source_url(source_url)
+        except ValueError:
+            raise ValueError("Invalid URL")
+
     db = get_db()
     cursor = await db.execute(
         """
         INSERT INTO items
             (room_id, side, name, qty, unit_price, source, catalog_item_id, box_price, models_per_box, condition,
-             inventory_code, inventory_stock)
+             inventory_code, inventory_stock, source_url)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (room_id, side, name, qty, unit_price, source, catalog_item_id, box_price, models_per_box, condition,
-         inventory_code, inventory_stock),
+         inventory_code, inventory_stock, source_url),
     )
     await room_prune.clear_marker(db, room_id)
     await _update_row("rooms", room_id, {}, touch_updated_at=True)  # also commits the INSERT above
