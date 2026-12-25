@@ -19,7 +19,7 @@
 - [[doc/index/trade-calculator-scripts|scripts/]] -- 3 files
 - [[doc/index/trade-calculator-scripts-systemd|scripts/systemd/]] -- 1 file
 - [[doc/index/trade-calculator-task-logs|task-logs/]] -- 1 file
-- [[doc/index/trade-calculator-tests|tests/]] -- 18 files
+- [[doc/index/trade-calculator-tests|tests/]] -- 19 files
 - [[doc/index/trade-calculator-ui|ui/]] -- 1 file
 
 ## Folders of binary or data files
