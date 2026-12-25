@@ -50,5 +50,56 @@ class RoomCodeRetryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(choice.call_count, 50)  # 10 attempts x 5 characters
 
 
+class _CountingDb:
+    """Wraps a real connection and counts execute() calls."""
+
+    def __init__(self, conn):
+        self._conn = conn
+        self.calls = 0
+
+    async def execute(self, *args, **kwargs):
+        self.calls += 1
+        return await self._conn.execute(*args, **kwargs)
+
+
+class UniqueCodeForSlugTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self._old_path = db.DATABASE_PATH
+        db.DATABASE_PATH = f"{self._tmp.name}/t.db"
+        await db.init_db()
+        self.conn = rooms.get_db()
+
+    async def asyncTearDown(self):
+        await db._db.close()
+        db._db = None
+        db.DATABASE_PATH = self._old_path
+        self._tmp.cleanup()
+
+    async def _insert(self, code: str) -> int:
+        cur = await self.conn.execute("INSERT INTO rooms (code) VALUES (?)", (code,))
+        await self.conn.commit()
+        return cur.lastrowid
+
+    async def test_base_and_base_2_taken_returns_base_3(self):
+        await self._insert("shop")
+        await self._insert("shop-2")
+        result = await rooms._unique_code_for_slug(self.conn, "shop", row_id=0)
+        self.assertEqual(result, "shop-3")
+
+    async def test_own_row_code_is_not_treated_as_taken(self):
+        row_id = await self._insert("shop")
+        result = await rooms._unique_code_for_slug(self.conn, "shop", row_id=row_id)
+        self.assertEqual(result, "shop")
+
+    async def test_one_query_regardless_of_taken_candidates(self):
+        for code in ("shop", "shop-2", "shop-3", "shop-4"):
+            await self._insert(code)
+        counting = _CountingDb(self.conn)
+        result = await rooms._unique_code_for_slug(counting, "shop", row_id=0)
+        self.assertEqual(result, "shop-5")
+        self.assertLessEqual(counting.calls, 1)
+
+
 if __name__ == "__main__":
     unittest.main()

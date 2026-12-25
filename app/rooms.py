@@ -135,18 +135,24 @@ async def set_cash(room_id: int, side: str, amount: float) -> None:
 
 
 async def _unique_code_for_slug(db, base_slug: str, row_id: int, table: str = "rooms") -> str:
+    # One query fetches every code that could collide with a candidate in the
+    # base, base-2, base-3, ... sequence, instead of one round trip per candidate.
+    # LIKE is case-insensitive in SQLite, so it may over-match; the exact set
+    # membership check below decides, so over-matching is harmless.
+    escaped = base_slug.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+    rows = await (
+        await db.execute(
+            f"SELECT code FROM {table} WHERE id != ? AND (code = ? OR code LIKE ? ESCAPE '!')",
+            (row_id, base_slug, f"{escaped}-%"),
+        )
+    ).fetchall()
+    taken = {r[0] for r in rows}
     candidate = base_slug
     suffix = 2
-    while True:
-        row = await (
-            await db.execute(
-                f"SELECT id FROM {table} WHERE code = ? AND id != ?", (candidate, row_id)
-            )
-        ).fetchone()
-        if row is None:
-            return candidate
+    while candidate in taken:
         candidate = f"{base_slug}-{suffix}"
         suffix += 1
+    return candidate
 
 
 async def rename_side(room_id: int, side: str, label: str) -> None:
