@@ -10,6 +10,7 @@ from app.source_url import validate_source_url
 ALPHABET = string.ascii_lowercase + string.digits
 RESERVED_ROOM_CODES = ("side-a", "side-b")     # obvious defaults: a trade must never sit at a guessable address
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
+MAX_SLUG_ATTEMPTS = 100     # bound on slug-collision probes in _unique_code_for_slug
 
 
 def slugify(text: str) -> str:
@@ -137,7 +138,7 @@ async def set_cash(room_id: int, side: str, amount: float) -> None:
 async def _unique_code_for_slug(db, base_slug: str, row_id: int, table: str = "rooms") -> str:
     candidate = base_slug
     suffix = 2
-    while True:
+    for _ in range(MAX_SLUG_ATTEMPTS):
         row = await (
             await db.execute(
                 f"SELECT id FROM {table} WHERE code = ? AND id != ?", (candidate, row_id)
@@ -147,6 +148,10 @@ async def _unique_code_for_slug(db, base_slug: str, row_id: int, table: str = "r
             return candidate
         candidate = f"{base_slug}-{suffix}"
         suffix += 1
+    raise RuntimeError(
+        f"Could not find a free code for base slug {base_slug!r} in table {table!r} "
+        f"after {MAX_SLUG_ATTEMPTS} attempts"
+    )
 
 
 async def rename_side(room_id: int, side: str, label: str) -> None:
