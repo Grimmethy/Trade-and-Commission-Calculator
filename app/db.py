@@ -186,10 +186,16 @@ async def _migrate_existing_columns() -> None:
         ("catalog_items", "previous_price", "REAL"),
         ("catalog_items", "previous_link", "TEXT"),
     ]
-    for table, column, ddl in migrations:
+    # One PRAGMA table_info per distinct table, not one per migration entry.
+    # Stays sequential on the shared connection; ALTERs run in list order.
+    columns_by_table: dict[str, set[str]] = {}
+    for table in dict.fromkeys(t for t, _, _ in migrations):
         existing = await (await _db.execute(f"PRAGMA table_info({table})")).fetchall()
-        if column not in {row["name"] for row in existing}:
+        columns_by_table[table] = {row["name"] for row in existing}
+    for table, column, ddl in migrations:
+        if column not in columns_by_table[table]:
             await _db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+            columns_by_table[table].add(column)
     await _db.commit()
 
 
