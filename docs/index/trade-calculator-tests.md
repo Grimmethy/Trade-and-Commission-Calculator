@@ -17,6 +17,7 @@ Back to the [[doc/index/trade-calculator|repo map]].
 - `tests/test_mode.py` -- Tests verify public mode hides private routes, blocks mutations, enforces rate limits, and uses public as default.
 - `tests/test_pinned_links.py` -- Tests for pinned links loading and home page rendering using unittest.
 - `tests/test_pricing.py` -- It contains Python unit tests for pricing functions like apply_condition, compute_balance, and compute_totals.
+- `tests/test_rooms.py` -- Characterization tests for create_room's room-code retry loop using a fake database.
 - `tests/test_rooms_code_retry.py` -- Tests that room code creation retries on collision and raises RuntimeError after 10 attempts.
 - `tests/test_rooms_rename.py` -- A unittest test file verifying room rename behavior including side renaming and code renaming.
 - `tests/test_rooms_schema_unique.py` -- Tests that the rooms table code column is declared UNIQUE and NOT NULL in the database schema.
