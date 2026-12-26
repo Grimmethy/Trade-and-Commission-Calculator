@@ -34,6 +34,24 @@ CREATE TABLE catalog_items (
 # The migration list touches items, rooms and catalog_items.
 DISTINCT_MIGRATION_TABLES = 3
 
+# Every column app/db.py::_migrate_existing_columns declares, per table.
+# OLD_SCHEMA lacks all of them, so each one must be ALTERed in on the first run.
+MIGRATED_COLUMNS = {
+    "items": ["condition", "inventory_code", "inventory_stock", "source_url"],
+    "rooms": [
+        "trade_venue",
+        "in_person_differential",
+        "online_differential",
+        "commission_side",
+        "commission_type",
+        "commission_rate",
+        "commission_base",
+        "commission_flat_amount",
+    ],
+    "catalog_items": ["last_verified_at", "price_status", "previous_price", "previous_link"],
+}
+EXPECTED_ALTERS = sum(len(columns) for columns in MIGRATED_COLUMNS.values())
+
 
 class _CountingConn:
     """Thin wrapper that counts PRAGMA table_info and ALTER TABLE statements."""
@@ -106,6 +124,39 @@ class MigrationPragmaCountTests(unittest.TestCase):
     def test_table_info_runs_once_per_distinct_table(self):
         wrapper = self._run_migration()
         self.assertEqual(wrapper.pragma_table_info, DISTINCT_MIGRATION_TABLES)
+
+    def test_every_declared_column_is_added_to_each_migrated_table(self):
+        self._run_migration()
+        for table, columns in MIGRATED_COLUMNS.items():
+            with self.subTest(table=table):
+                present = self._columns(table)
+                for column in columns:
+                    self.assertIn(column, present)
+
+    def test_first_run_alters_exactly_the_missing_columns(self):
+        first = self._run_migration()
+        self.assertEqual(first.alter_table, EXPECTED_ALTERS)
+
+    def test_existing_rows_survive_migration_unchanged(self):
+        con = sqlite3.connect(self.path)
+        try:
+            con.execute("INSERT INTO rooms (id, name) VALUES (1, 'Room One')")
+            con.execute("INSERT INTO items (id, room_id, name) VALUES (1, 1, 'Item One')")
+            con.commit()
+        finally:
+            con.close()
+
+        self._run_migration()
+
+        con = sqlite3.connect(self.path)
+        try:
+            self.assertEqual(con.execute("SELECT id, name FROM rooms").fetchall(), [(1, "Room One")])
+            self.assertEqual(
+                con.execute("SELECT id, room_id, name FROM items").fetchall(),
+                [(1, 1, "Item One")],
+            )
+        finally:
+            con.close()
 
 
 if __name__ == "__main__":
