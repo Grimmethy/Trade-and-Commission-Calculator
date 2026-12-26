@@ -14,6 +14,7 @@ Back to the [[doc/index/trade-calculator|repo map]].
 - `tests/test_inventory_link_status.py` -- Tests verify GET /api/inventory/status returns ok false when the inventory plugin raises connection, type, or HTTP exceptions.
 - `tests/test_inventory_stock.py` -- Tests inventory stock verification, database fields, same-side quantity merging, and coverage gap logging.
 - `tests/test_item_source_link.py` -- Tests for is_http_url and resolve_source_link functions in app.item_source_link.
+- `tests/test_migration_pragma_count.py` -- Tests that a migration adds missing columns, counts PRAGMA and ALTER TABLE calls, and leaves existing rows unchanged.
 - `tests/test_mode.py` -- Tests verify public mode hides private routes, blocks mutations, enforces rate limits, and uses public as default.
 - `tests/test_pinned_links.py` -- Tests for pinned links loading and home page rendering using unittest.
 - `tests/test_pricing.py` -- It contains Python unit tests for pricing functions like apply_condition, compute_balance, and compute_totals.
@@ -23,5 +24,6 @@ Back to the [[doc/index/trade-calculator|repo map]].
 - `tests/test_rooms_schema_unique.py` -- Tests that the rooms table code column is declared UNIQUE and NOT NULL in the database schema.
 - `tests/test_source_url.py` -- It contains unittest test cases for validate_source_url, Item.to_dict, and catalog source_url copy logic.
 - `tests/test_trade_item_links.py` -- A Python unittest file verifying that a JavaScript file contains specific security-related attributes and lacks innerHTML usage.
+- `tests/test_unique_code_for_slug.py` -- Tests that _unique_code_for_slug returns the lowest free base-N suffix, excludes the own row, and escapes LIKE wildcards.
 - `tests/test_ws_reconnect.py` -- Tests verify WebSocket reconnect resyncs missed edits and static checks on trade.js for banner, bounded reconnect, and no polling.
 <!-- wiki-index:end -->
