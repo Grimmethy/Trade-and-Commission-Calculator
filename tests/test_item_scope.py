@@ -184,5 +184,60 @@ class InRoomWebSocketTests(_Base):
         self.assertIsNone(after)
 
 
+class HelperScopeTests(_Base):
+    """Direct rooms.py helper calls must not reach another room's or a commission's items."""
+
+    async def test_get_item_with_other_room_id_returns_none(self):
+        room_a, item_a = await self._make_room_with_item(name="A-thing")
+        room_b, _item_b = await self._make_room_with_item(name="B-thing")
+
+        self.assertIsNone(await rooms.get_item(item_a, room_b.id))
+        self.assertIsNotNone(await rooms.get_item(item_a, room_a.id))
+
+    async def test_edit_item_with_other_room_id_changes_nothing(self):
+        room_a, _item_a = await self._make_room_with_item(name="A-thing")
+        room_b, item_b = await self._make_room_with_item(name="B-thing", qty=2)
+
+        matched = await rooms.edit_item(item_b, room_a.id, qty=9)
+        self.assertFalse(matched)
+
+        after = await rooms.get_item(item_b, room_b.id)
+        self.assertEqual(after["qty"], 2)
+
+    async def test_remove_item_with_other_room_id_changes_nothing(self):
+        room_a, _item_a = await self._make_room_with_item(name="A-thing")
+        room_b, item_b = await self._make_room_with_item(name="B-thing")
+
+        removed = await rooms.remove_item(item_b, room_a.id)
+        self.assertFalse(removed)
+
+        self.assertIsNotNone(await rooms.get_item(item_b, room_b.id))
+
+class CommissionScopeTests(_Base):
+    """commissions.remove_commission_item must only delete items of the given commission."""
+
+    async def test_remove_commission_item_with_other_commission_id_keeps_item(self):
+        commission_1, item_1 = await self._make_commission_with_item(name="Paint")
+        commission_2 = await commissions.create_commission(painter_name="Other")
+
+        await commissions.remove_commission_item(item_1, commission_2.id)
+
+        row = await (await db.get_db().execute(
+            "SELECT id, commission_id FROM items WHERE id = ?", (item_1,)
+        )).fetchone()
+        self.assertIsNotNone(row)
+        self.assertEqual(row["commission_id"], commission_1.id)
+
+    async def test_remove_commission_item_with_own_commission_id_deletes_item(self):
+        commission_1, item_1 = await self._make_commission_with_item(name="Paint")
+
+        await commissions.remove_commission_item(item_1, commission_1.id)
+
+        row = await (await db.get_db().execute(
+            "SELECT id FROM items WHERE id = ?", (item_1,)
+        )).fetchone()
+        self.assertIsNone(row)
+
+
 if __name__ == "__main__":
     unittest.main()
