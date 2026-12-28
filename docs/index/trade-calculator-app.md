@@ -12,7 +12,7 @@ Back to the [[doc/index/trade-calculator|repo map]].
 
 - `app/commissions.py` -- Defines async functions to create, read, list, update, and delete commissions and their items in a database.
 - `app/db.py` -- The file defines SQLite schema for rooms, catalog, commissions, items, inventory, and related tables.
-- `app/item_source_link.py` -- It defines two functions that validate HTTP URLs and resolve a source link by preferring a website link over a manual URL.
+- `app/item_source_link.py` -- Defines is_http_url, resolve_source_link, and resolve_source_url functions for URL validation and resolution.
 - `app/main.py` -- It defines a FastAPI app with routers, a gate middleware, and endpoints for health, manifest, and service worker.
 - `app/mode.py` -- Defines public and private modes, an allowlist of public routes, a room creation rate limiter, and a client IP extraction function.
 - `app/models.py` -- It defines six dataclasses: Item, Room, Commission, CatalogItem, InventoryPhoto, and InventoryItem.
