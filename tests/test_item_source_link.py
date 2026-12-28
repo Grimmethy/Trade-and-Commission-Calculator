@@ -4,7 +4,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from app.item_source_link import is_http_url, resolve_source_link  # noqa: E402
+from app.item_source_link import is_http_url, resolve_source_link, resolve_source_url  # noqa: E402
 
 
 class IsHttpUrlTests(unittest.TestCase):
@@ -37,6 +37,13 @@ class ResolveSourceLinkTests(unittest.TestCase):
     def test_none_when_nothing_valid(self):
         self.assertIsNone(resolve_source_link(None, None))
         self.assertIsNone(resolve_source_link("javascript:x", "ftp://y"))
+
+
+class ResolveSourceUrlTests(unittest.TestCase):
+    def test_delegates_to_resolve_source_link(self):
+        self.assertEqual(resolve_source_url("https://a.example", "https://b.example"), "https://a.example")
+        self.assertEqual(resolve_source_url("javascript:x", "https://b.example"), "https://b.example")
+        self.assertIsNone(resolve_source_url(None, None))
 
 
 if __name__ == "__main__":
