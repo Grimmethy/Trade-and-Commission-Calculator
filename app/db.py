@@ -265,34 +265,33 @@ async def _load_seed_if_empty() -> None:
     if row["n"] > 0:
         return
     data = json.loads(CATALOG_SEED_PATH.read_text(encoding="utf-8"))
-    for item in data:
-        cursor = await _db.execute(
+    # One batched insert for all catalog rows (ON CONFLICT keeps re-seeding safe).
+    await _db.executemany(
+        """
+        INSERT INTO catalog_items (ip, faction, item_name, box_price, website_link, image_url, source_file, imported_at)
+        VALUES (:ip, :faction, :item_name, :box_price, :website_link, :image_url, :source_file, datetime('now'))
+        ON CONFLICT(ip, faction, item_name) DO NOTHING
+        """,
+        data,
+    )
+    # The table was empty, so one read returns exactly the seeded ids. This
+    # replaces a per-item id lookup for the overlay foreign key.
+    id_rows = await (await _db.execute("SELECT id, ip, faction, item_name FROM catalog_items")).fetchall()
+    ids_by_key = {(r["ip"], r["faction"], r["item_name"]): r["id"] for r in id_rows}
+    overlay_rows = [
+        (ids_by_key[(item["ip"], item["faction"], item["item_name"])], item["models_per_box"])
+        for item in data
+        if item.get("models_per_box")
+    ]
+    if overlay_rows:
+        await _db.executemany(
             """
-            INSERT INTO catalog_items (ip, faction, item_name, box_price, website_link, image_url, source_file, imported_at)
-            VALUES (:ip, :faction, :item_name, :box_price, :website_link, :image_url, :source_file, datetime('now'))
-            ON CONFLICT(ip, faction, item_name) DO NOTHING
+            INSERT INTO catalog_overlay (catalog_item_id, models_per_box, notes, updated_at)
+            VALUES (?, ?, 'scraped from warhammer.com', datetime('now'))
+            ON CONFLICT(catalog_item_id) DO NOTHING
             """,
-            item,
+            overlay_rows,
         )
-        models_per_box = item.get("models_per_box")
-        if models_per_box:
-            catalog_item_id = cursor.lastrowid
-            if not catalog_item_id:
-                row = await (
-                    await _db.execute(
-                        "SELECT id FROM catalog_items WHERE ip = ? AND faction = ? AND item_name = ?",
-                        (item["ip"], item["faction"], item["item_name"]),
-                    )
-                ).fetchone()
-                catalog_item_id = row["id"]
-            await _db.execute(
-                """
-                INSERT INTO catalog_overlay (catalog_item_id, models_per_box, notes, updated_at)
-                VALUES (?, ?, 'scraped from warhammer.com', datetime('now'))
-                ON CONFLICT(catalog_item_id) DO NOTHING
-                """,
-                (catalog_item_id, models_per_box),
-            )
     await _db.commit()
 
 
