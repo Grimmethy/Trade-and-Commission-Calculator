@@ -3,7 +3,13 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-import aiosqlite
+try:
+    import aiosqlite
+except ImportError as exc:
+    raise RuntimeError(
+        "aiosqlite is not installed in this interpreter. "
+        "Run with .venv/bin/python (the project venv), not the system python3."
+    ) from exc
 
 DATABASE_PATH = os.environ.get("DATABASE_PATH", "trade.db")
 CATALOG_SEED_PATH = Path(__file__).resolve().parent.parent / "data" / "catalog_seed.json"
