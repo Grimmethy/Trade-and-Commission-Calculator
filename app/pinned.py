@@ -19,18 +19,19 @@ def pinned_path() -> Path:
 
 
 def load_pinned_links() -> list[dict]:
+    path = pinned_path()
     try:
-        raw = json.loads(pinned_path().read_text(encoding="utf-8"))
+        raw = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return []
     except OSError as e:
-        logger.warning("pinned links file %s could not be read: %s", pinned_path(), e)
+        logger.warning("pinned links file %s could not be read (%s); showing no links", path, type(e).__name__)
         return []
     except ValueError as e:
-        logger.warning("pinned links file %s is corrupt or truncated, showing no links: %s", pinned_path(), e)
+        logger.warning("pinned links file %s is corrupt or truncated (%s); showing no links", path, type(e).__name__)
         return []
     if not isinstance(raw, list):
-        logger.warning("pinned links file %s must hold a list, got %s; showing no links", pinned_path(), type(raw).__name__)
+        logger.warning("pinned links file %s must hold a list, got %s; showing no links", path, type(raw).__name__)
         return []
     links = []
     for entry in raw:
