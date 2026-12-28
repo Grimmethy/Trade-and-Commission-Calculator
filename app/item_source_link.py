@@ -21,3 +21,8 @@ def resolve_source_link(website_link: str | None, manual_url: str | None) -> str
     if is_http_url(manual_url):
         return manual_url
     return None
+
+
+def resolve_source_url(website_link: str | None, manual_url: str | None) -> str | None:
+    """Alias of resolve_source_link: catalog link, then manual URL, else None."""
+    return resolve_source_link(website_link, manual_url)
