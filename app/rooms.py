@@ -245,7 +245,7 @@ async def add_item(
         INSERT INTO items
             (room_id, side, name, qty, unit_price, source, catalog_item_id, box_price, models_per_box, condition,
              inventory_code, inventory_stock, source_url)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (room_id, side, name, qty, unit_price, source, catalog_item_id, box_price, models_per_box, condition,
          inventory_code, inventory_stock, source_url),
@@ -301,7 +301,8 @@ async def edit_item(
     unit_price: float | None = None,
     name: str | None = None,
     condition: str | None = None,
-) -> None:
+) -> bool:
+    """Returns True when an item in this room matched; False when none did."""
     fields = {}
     if qty is not None:
         fields["qty"] = qty
@@ -312,15 +313,16 @@ async def edit_item(
     if condition is not None:
         fields["condition"] = condition
     if not fields:
-        return
+        return await get_item(item_id, room_id) is not None
     db = get_db()
     set_clause = ", ".join(f"{k} = ?" for k in fields)
     values = list(fields.values()) + [item_id, room_id]
-    await db.execute(
+    cursor = await db.execute(
         f"UPDATE items SET {set_clause} WHERE id = ? AND room_id = ? AND commission_id IS NULL",
         values,
     )
     await db.commit()
+    return cursor.rowcount > 0
 
 
 async def remove_item(item_id: int, room_id: int) -> bool:

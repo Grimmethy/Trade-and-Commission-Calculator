@@ -284,4 +284,6 @@ async def _handle_edit_item(payload: dict, room_id: int) -> None:
             raise ValueError("Item not found")
         unit_price = rebaseline_condition(current["unit_price"], current["condition"], condition)
 
-    await rooms_service.edit_item(item_id, room_id, qty=qty, unit_price=unit_price, name=name, condition=condition)
+    edited = await rooms_service.edit_item(item_id, room_id, qty=qty, unit_price=unit_price, name=name, condition=condition)
+    if not edited:
+        raise ValueError("Item not found")
