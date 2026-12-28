@@ -11,6 +11,7 @@ Back to the [[doc/index/trade-calculator|repo map]].
 - `tests/test_commission_inventory.py` -- It contains Python unit tests for adding inventory items to commissions by code or name.
 - `tests/test_commission_verify.py` -- Tests commission sheet returned checkbox, note saving, progress count, and read-only public state.
 - `tests/test_db_source_url.py` -- Tests that the items table has a nullable source_url column and that old rows read as null.
+- `tests/test_inventory_link_get.py` -- Unit tests verifying that OSError from the inventory plugin is converted into HTTPException 502.
 - `tests/test_inventory_link_status.py` -- Tests verify GET /api/inventory/status returns ok false when the inventory plugin raises connection, type, or HTTP exceptions.
 - `tests/test_inventory_stock.py` -- Tests inventory stock verification, database fields, same-side quantity merging, and coverage gap logging.
 - `tests/test_item_source_link.py` -- Tests for is_http_url and resolve_source_link functions in app.item_source_link.
