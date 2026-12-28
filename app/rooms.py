@@ -135,18 +135,23 @@ async def set_cash(room_id: int, side: str, amount: float) -> None:
 
 
 async def _unique_code_for_slug(db, base_slug: str, row_id: int, table: str = "rooms") -> str:
-    candidate = base_slug
+    # One query fetches every code that could collide with base_slug (the base
+    # itself or any "base-N"); the lowest free suffix is then found in memory.
+    # LIKE wildcards in the slug are escaped so they match only literal text.
+    escaped = base_slug.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    rows = await (
+        await db.execute(
+            f"SELECT code FROM {table} WHERE id != ? AND (code = ? OR code LIKE ? ESCAPE '\\')",
+            (row_id, base_slug, escaped + "-%"),
+        )
+    ).fetchall()
+    taken = {r[0] for r in rows}
+    if base_slug not in taken:
+        return base_slug
     suffix = 2
-    while True:
-        row = await (
-            await db.execute(
-                f"SELECT id FROM {table} WHERE code = ? AND id != ?", (candidate, row_id)
-            )
-        ).fetchone()
-        if row is None:
-            return candidate
-        candidate = f"{base_slug}-{suffix}"
+    while f"{base_slug}-{suffix}" in taken:
         suffix += 1
+    return f"{base_slug}-{suffix}"
 
 
 async def rename_side(room_id: int, side: str, label: str) -> None:

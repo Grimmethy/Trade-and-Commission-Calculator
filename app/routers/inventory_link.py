@@ -4,7 +4,6 @@ import json
 import logging
 import os
 import re
-import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -20,7 +19,7 @@ def _get(path: str, timeout: float = 5) -> dict:
     try:
         with urllib.request.urlopen(INVENTORY_URL + path, timeout=timeout) as r:
             return json.loads(r.read())
-    except (urllib.error.URLError, TimeoutError, ValueError) as e:
+    except (OSError, ValueError) as e:
         raise HTTPException(502, f"inventory plugin not reachable at {INVENTORY_URL}: {e}")
 
 
