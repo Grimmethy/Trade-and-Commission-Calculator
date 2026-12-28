@@ -101,6 +101,25 @@ class InventoryStockDbTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sorted(i.side for i in items), ["A", "B"])
         self.assertIsNone(await rooms.find_item_by_inventory_code(self.room.id, "A", "NOPE"))
 
+    async def test_catalog_line_copies_website_link_or_none(self):
+        from app.models import CatalogItem
+
+        linked = CatalogItem(id=1, ip="IP", faction="F", item_name="Thing", box_price=10.0,
+                             website_link="https://example.com/thing", image_url=None)
+        bare = CatalogItem(id=2, ip="IP", faction="F", item_name="Bare", box_price=10.0,
+                           website_link=None, image_url=None)
+        catalog = {1: linked, 2: bare}
+
+        def fake_get(catalog_item_id):
+            return catalog[catalog_item_id]
+
+        with mock.patch("app.catalog.get_catalog_item", side_effect=fake_get):
+            await rooms.add_item(self.room.id, "A", "Thing", 1, 5.0, "catalog", catalog_item_id=1)
+            await rooms.add_item(self.room.id, "A", "Bare", 1, 5.0, "catalog", catalog_item_id=2)
+        by_name = {i.name: i for i in await self._items()}
+        self.assertEqual(by_name["Thing"].source_url, "https://example.com/thing")
+        self.assertIsNone(by_name["Bare"].source_url)
+
     async def test_inventory_add_writes_no_gap_but_manual_add_does(self):
         room = await rooms.get_room_by_id(self.room.id)
         await ws._handle_add_item(room, self._payload(inventory_code="ABC", inventory_stock=5))

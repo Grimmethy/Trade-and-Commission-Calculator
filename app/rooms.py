@@ -84,6 +84,7 @@ async def _load_items(room_id: int) -> list[Item]:
             condition=r["condition"],
             inventory_code=r["inventory_code"],
             inventory_stock=r["inventory_stock"],
+            source_url=r["source_url"],
         )
         for r in item_rows
     ]
@@ -227,8 +228,8 @@ async def add_item(
     if source == "catalog" and catalog_item_id is not None:
         from app.catalog import get_catalog_item
         catalog_item = await get_catalog_item(catalog_item_id)
-        if catalog_item and catalog_item.get("website_link"):
-            source_url = catalog_item["website_link"]
+        if catalog_item and catalog_item.website_link:
+            source_url = catalog_item.website_link
         else:
             source_url = None
 
