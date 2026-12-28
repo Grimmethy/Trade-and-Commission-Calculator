@@ -41,6 +41,16 @@ class InventoryGetErrorTests(unittest.TestCase):
                     self._get_raising_on_read(exc)
                 self.assertEqual(cm.exception.status_code, 502)
 
+    def test_invalid_json_body_is_502(self):
+        body = mock.MagicMock()
+        body.read.return_value = b"<html>not json"
+        ctx = mock.MagicMock()
+        ctx.__enter__.return_value = body
+        with mock.patch.object(inventory_link.urllib.request, "urlopen", return_value=ctx):
+            with self.assertRaises(HTTPException) as cm:
+                inventory_link._get("/api/items")
+        self.assertEqual(cm.exception.status_code, 502)
+
     def test_search_stock_and_lookup_stock_raise_502_on_connection_error(self):
         with mock.patch.object(inventory_link.urllib.request, "urlopen", side_effect=ConnectionError("down")):
             with self.assertRaises(HTTPException) as cm:
