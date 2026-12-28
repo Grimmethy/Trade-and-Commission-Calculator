@@ -106,9 +106,9 @@ async def add_commission_item(
     return cursor.lastrowid
 
 
-async def remove_commission_item(item_id: int) -> None:
+async def remove_commission_item(item_id: int, commission_id: int) -> None:
     db = get_db()
-    await db.execute("DELETE FROM items WHERE id = ?", (item_id,))
+    await db.execute("DELETE FROM items WHERE id = ? AND commission_id = ?", (item_id, commission_id))
     await db.commit()
 
 
