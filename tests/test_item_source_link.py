@@ -25,6 +25,13 @@ class IsHttpUrlTests(unittest.TestCase):
         self.assertFalse(is_http_url(None))
         self.assertFalse(is_http_url(42))
 
+    def test_rejects_scheme_without_host(self):
+        self.assertFalse(is_http_url("https://"))
+        self.assertFalse(is_http_url("http:///path"))
+
+    def test_rejects_unparseable_url(self):
+        self.assertFalse(is_http_url("http://[::1"))
+
 
 class ResolveSourceLinkTests(unittest.TestCase):
     def test_catalog_link_wins_when_valid(self):
@@ -37,6 +44,15 @@ class ResolveSourceLinkTests(unittest.TestCase):
     def test_none_when_nothing_valid(self):
         self.assertIsNone(resolve_source_link(None, None))
         self.assertIsNone(resolve_source_link("javascript:x", "ftp://y"))
+
+    def test_empty_catalog_falls_back_to_manual(self):
+        self.assertEqual(resolve_source_link("", "https://b.example"), "https://b.example")
+
+    def test_valid_catalog_kept_when_manual_invalid(self):
+        self.assertEqual(resolve_source_link("https://a.example", "javascript:x"), "https://a.example")
+
+    def test_non_string_manual_ignored(self):
+        self.assertIsNone(resolve_source_link(None, 42))
 
 
 class ResolveSourceUrlTests(unittest.TestCase):
