@@ -10,16 +10,19 @@ Back to the [[doc/index/trade-calculator|repo map]].
 - `tests/test_catalog_refresh_diff_template.py` -- A Python unittest file that renders the catalog refresh diff template with Jinja2 to verify its output.
 - `tests/test_commission_inventory.py` -- It contains Python unit tests for adding inventory items to commissions by code or name.
 - `tests/test_commission_verify.py` -- Tests commission sheet returned checkbox, note saving, progress count, and read-only public state.
+- `tests/test_db.py` -- test_db.py contains unittest tests for database seeding and catalog operations.
+- `tests/test_db_import_guard.py` -- Tests that importing app.db raises a RuntimeError containing .venv/bin/python when aiosqlite is unavailable.
 - `tests/test_db_source_url.py` -- Tests that the items table has a nullable source_url column and that old rows read as null.
-- `tests/test_inventory_link_get.py` -- Unit tests verifying that OSError from the inventory plugin is converted into HTTPException 502.
+- `tests/test_inventory_link_get.py` -- Tests that inventory_link._get and related functions convert OSError and JSON errors to HTTPException 502.
 - `tests/test_inventory_link_status.py` -- Tests verify GET /api/inventory/status returns ok false when the inventory plugin raises connection, type, or HTTP exceptions.
 - `tests/test_inventory_stock.py` -- Tests inventory stock verification, database fields, same-side quantity merging, and coverage gap logging.
 - `tests/test_item_scope.py` -- It contains Python unittest tests verifying that a trade-room socket cannot access items in other rooms or commissions.
-- `tests/test_item_source_link.py` -- Tests for is_http_url and resolve_source_link functions in app.item_source_link.
+- `tests/test_item_source_link.py` -- Tests is_http_url, resolve_source_link, and resolve_source_url for URL validation and resolution logic.
 - `tests/test_migration_pragma_count.py` -- Tests that a migration adds missing columns, counts PRAGMA and ALTER TABLE calls, and leaves existing rows unchanged.
 - `tests/test_mode.py` -- Tests verify public mode hides private routes, blocks mutations, enforces rate limits, and uses public as default.
 - `tests/test_pinned_links.py` -- Tests for pinned links loading and home page rendering using unittest.
 - `tests/test_pricing.py` -- It contains Python unit tests for pricing functions like apply_condition, compute_balance, and compute_totals.
+- `tests/test_private_refresh.py` -- test_private_refresh.py tests the private refresh API including result posting and worklist functionality.
 - `tests/test_rooms.py` -- Characterization tests for create_room's room-code retry loop using a fake database.
 - `tests/test_rooms_code_retry.py` -- Tests that room code creation retries on collision and raises RuntimeError after 10 attempts.
 - `tests/test_rooms_rename.py` -- A unittest test file verifying room rename behavior including side renaming and code renaming.
