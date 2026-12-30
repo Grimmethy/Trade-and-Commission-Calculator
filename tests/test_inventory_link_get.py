@@ -51,6 +51,28 @@ class InventoryGetErrorTests(unittest.TestCase):
                 inventory_link._get("/api/items")
         self.assertEqual(cm.exception.status_code, 502)
 
+    def test_open_failure_before_read_is_502(self):
+        with mock.patch.object(inventory_link.urllib.request, "urlopen", side_effect=ConnectionRefusedError("refused")):
+            with self.assertRaises(HTTPException) as cm:
+                inventory_link._get("/api/items")
+        self.assertEqual(cm.exception.status_code, 502)
+        self.assertIn(inventory_link.INVENTORY_URL, cm.exception.detail)
+
+    def test_valid_json_body_is_parsed_and_returned(self):
+        ctx = mock.MagicMock()
+        ctx.__enter__.return_value.read.return_value = b'{"total": 2}'
+        with mock.patch.object(inventory_link.urllib.request, "urlopen", return_value=ctx):
+            result = inventory_link._get("/api/items")
+        self.assertEqual(result, {"total": 2})
+
+    def test_request_uses_full_url_and_timeout(self):
+        ctx = mock.MagicMock()
+        ctx.__enter__.return_value.read.return_value = b'{}'
+        with mock.patch.object(inventory_link.urllib.request, "urlopen", return_value=ctx) as up:
+            inventory_link._get("/api/items", timeout=2)
+        self.assertEqual(up.call_args.args[0], inventory_link.INVENTORY_URL + "/api/items")
+        self.assertEqual(up.call_args.kwargs["timeout"], 2)
+
     def test_search_stock_and_lookup_stock_raise_502_on_connection_error(self):
         with mock.patch.object(inventory_link.urllib.request, "urlopen", side_effect=ConnectionError("down")):
             with self.assertRaises(HTTPException) as cm:
