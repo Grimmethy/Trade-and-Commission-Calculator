@@ -4,6 +4,7 @@ unittest.TestCase (the repo convention; the review pipeline runs python -m unitt
 PATH is set through PINNED_LINKS_PATH under a temp directory, so the real
 data/pinned-links.json is never read."""
 import json
+import logging
 import os
 import tempfile
 import unittest
@@ -34,6 +35,7 @@ class LoadPinnedLinksLoggingTests(unittest.TestCase):
         with self.assertLogs(LOGGER, level="WARNING") as cm:
             self.assertEqual(load_pinned_links(), [])
         self.assertEqual(len(cm.records), 1)
+        self.assertEqual(cm.records[0].levelno, logging.WARNING)
         message = cm.output[0]
         self.assertIn(str(self.path), message)
         self.assertIn("JSONDecodeError", message)
@@ -43,6 +45,20 @@ class LoadPinnedLinksLoggingTests(unittest.TestCase):
         with self.assertLogs(LOGGER, level="WARNING") as cm:
             self.assertEqual(load_pinned_links(), [])
         self.assertEqual(len(cm.records), 1)
+        self.assertIn(str(self.path), cm.output[0])
+
+    def test_valid_list_is_returned_from_configured_path(self):
+        links = [{"label": "Spring", "href": "/commissions/abc"}]
+        self.path.write_text(json.dumps(links), encoding="utf-8")
+        with self.assertNoLogs(LOGGER, level="WARNING"):
+            self.assertEqual(load_pinned_links(), links)
+
+    def test_empty_file_returns_empty_list_and_one_warning_naming_path(self):
+        self.path.write_text("", encoding="utf-8")
+        with self.assertLogs(LOGGER, level="WARNING") as cm:
+            self.assertEqual(load_pinned_links(), [])
+        self.assertEqual(len(cm.records), 1)
+        self.assertEqual(cm.records[0].levelno, logging.WARNING)
         self.assertIn(str(self.path), cm.output[0])
 
     def test_warning_never_includes_file_contents(self):
