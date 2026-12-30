@@ -65,6 +65,44 @@ class PostResultTests(unittest.TestCase):
         body = {"price": 1, "status": "ok"}
         self._assert_refused(body, "item")
 
+    def test_second_valid_result_gets_next_id(self):
+        self.client.post("/private/refresh/results", json=VALID_OK)
+        r = self.client.post("/private/refresh/results", json=VALID_OK)
+        self.assertEqual(r.status_code, 202, r.text)
+        self.assertEqual(r.json(), {"stored": True, "id": 2})
+        self.assertEqual(len(pending_diffs.store.snapshot()), 2)
+
+    def test_zero_price_is_accepted(self):
+        r = self.client.post("/private/refresh/results", json={**VALID_OK, "price": 0})
+        self.assertEqual(r.status_code, 202, r.text)
+        records = pending_diffs.store.snapshot()
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["price"], 0)
+
+    def test_price_just_below_zero_is_refused(self):
+        self._assert_refused({**VALID_OK, "price": -0.01}, "price")
+
+    def test_every_allowed_status_is_accepted(self):
+        for status in ["ok", "dead", "renamed", "challenge"]:
+            with self.subTest(status=status):
+                body = {"item": "X", "price": 1, "status": status}
+                if status == "renamed":
+                    body["new_name"] = "Y"
+                r = self.client.post("/private/refresh/results", json=body)
+                self.assertEqual(r.status_code, 202, r.text)
+
+    def test_renamed_with_new_name_only_is_accepted(self):
+        body = {"item": "X", "price": 1, "status": "renamed", "new_name": "Y"}
+        r = self.client.post("/private/refresh/results", json=body)
+        self.assertEqual(r.status_code, 202, r.text)
+        self.assertEqual(pending_diffs.store.snapshot()[0]["new_name"], "Y")
+
+    def test_renamed_with_new_link_only_is_accepted(self):
+        body = {"item": "X", "price": 1, "status": "renamed", "new_link": "https://example.test/x"}
+        r = self.client.post("/private/refresh/results", json=body)
+        self.assertEqual(r.status_code, 202, r.text)
+        self.assertEqual(pending_diffs.store.snapshot()[0]["new_link"], "https://example.test/x")
+
 
 class PublicInstanceTests(unittest.TestCase):
     def setUp(self):
