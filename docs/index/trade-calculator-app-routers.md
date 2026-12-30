@@ -10,6 +10,7 @@ Back to the [[doc/index/trade-calculator|repo map]].
 - `app/routers/commissions.py` -- Defines FastAPI routes for commission CRUD, item management, and inventory integration.
 - `app/routers/gaps.py` -- Defines FastAPI endpoints to list coverage gaps from a database and mark individual gaps as synced.
 - `app/routers/inventory_link.py` -- FastAPI router bridging to an inventory plugin, with read-only item search and detail enrichment.
+- `app/routers/private_refresh.py` -- private_refresh.py implements private-only endpoints for catalog price-refresh operations.
 - `app/routers/rooms.py` -- Defines FastAPI routes for creating, viewing, renaming, and deleting trade rooms with HTML responses.
 - `app/routers/ws.py` -- It defines a FastAPI WebSocket router handling room state, item operations, venue, and commission messages.
 <!-- wiki-index:end -->
