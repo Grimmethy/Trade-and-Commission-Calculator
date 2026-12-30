@@ -131,5 +131,53 @@ class CatalogSeedTest(unittest.IsolatedAsyncioTestCase):
         )
 
 
+    async def test_second_seed_call_issues_no_writes(self):
+        # Mutant guarded: removing the empty-table check would re-run the INSERTs on every start.
+        await db._load_seed_if_empty()
+        self.spy.write_calls = 0
+
+        await db._load_seed_if_empty()
+
+        self.assertEqual(self.spy.write_calls, 0)
+        self.assertEqual(await self._count("catalog_items"), len(SEED_ITEMS))
+
+    async def test_batched_write_count_does_not_grow_with_seed_size(self):
+        # Mutant guarded: a per-row awaited INSERT loop issues one write per item, so with 40 items
+        # it would issue 40+ writes. The batched code issues exactly one catalog and one overlay write.
+        big_seed = [
+            {
+                "ip": "IP-BIG", "faction": "FacBig", "item_name": f"Item {i:02d}",
+                "box_price": 1.0 + i, "website_link": None, "image_url": None,
+                "source_file": "seed.json", "models_per_box": 3,
+            }
+            for i in range(40)
+        ]
+        self.seed_path.write_text(json.dumps(big_seed), encoding="utf-8")
+
+        await db._load_seed_if_empty()
+
+        self.assertEqual(self.spy.write_calls, 2)
+        self.assertEqual(await self._count("catalog_items"), 40)
+        self.assertEqual(await self._count("catalog_overlay"), 40)
+
+    async def test_overlay_ids_point_at_catalog_row_with_same_name(self):
+        # Mutant guarded: taking overlay ids from the wrong catalog row (or an offset) links the
+        # models_per_box value to a different box. Checks the stored id, not a joined name.
+        await db._load_seed_if_empty()
+
+        id_by_name = {}
+        for r in await (await self.raw.execute("SELECT id, item_name FROM catalog_items")).fetchall():
+            id_by_name[r["item_name"]] = r["id"]
+
+        overlay = await (await self.raw.execute(
+            "SELECT catalog_item_id, models_per_box FROM catalog_overlay"
+        )).fetchall()
+        self.assertEqual(
+            sorted((r["catalog_item_id"], r["models_per_box"]) for r in overlay),
+            sorted([(id_by_name["Box One"], 5), (id_by_name["Box Three"], 10)]),
+        )
+        self.assertNotIn(id_by_name["Box Two"], [r["catalog_item_id"] for r in overlay])
+
+
 if __name__ == "__main__":
     unittest.main()
