@@ -244,15 +244,20 @@ async def _migrate_items_table_for_commissions() -> None:
         )
         """
     )
+    # Copy verification state from the old table. A database older than these
+    # columns has nothing to keep, so fall back to 0 / NULL for that column only.
+    existing_cols = {row["name"] for row in info}
+    verified_expr = "COALESCE(verified, 0)" if "verified" in existing_cols else "0"
+    verify_note_expr = "verify_note" if "verify_note" in existing_cols else "NULL"
     await _db.execute(
-        """
+        f"""
         INSERT INTO items_new
             (id, room_id, commission_id, side, name, qty, unit_price, source,
              catalog_item_id, box_price, models_per_box, condition, sort_order,
              verified, verify_note, inventory_code, inventory_stock, source_url, created_at)
         SELECT id, room_id, NULL, side, name, qty, unit_price, source,
                catalog_item_id, box_price, models_per_box, condition, sort_order,
-               0, NULL, inventory_code, inventory_stock, source_url, created_at
+               {verified_expr}, {verify_note_expr}, inventory_code, inventory_stock, source_url, created_at
         FROM items
         """
     )
