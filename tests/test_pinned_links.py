@@ -90,6 +90,19 @@ class HomePageTests(unittest.TestCase):
             self.assertIn('<a href="/commissions/abc123">Mark &lt;b&gt;8P&lt;/b&gt; job</a>', html, mode_name)
             self.assertIn("Pinned", html)
 
+    def test_truncated_file_shows_home_without_pinned_box(self):
+        p = os.path.join(self._tmp.name, "pins.json")
+        with open(p, "w") as f:
+            f.write('[{"label": "x", "href": "/a')
+        with mock.patch.dict(os.environ, {"TRADE_MODE": "public", "PINNED_LINKS_PATH": p}):
+            import app.mode, app.main
+            importlib.reload(app.mode)
+            importlib.reload(app.main)
+            with TestClient(app.main.app) as c:
+                r = c.get("/")
+                self.assertEqual(r.status_code, 200)
+                self.assertNotIn("Pinned", r.text)
+
     def test_no_pinned_box_without_links(self):
         self.assertNotIn("Pinned", self._home("public", []))
 
