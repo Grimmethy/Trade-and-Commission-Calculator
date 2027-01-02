@@ -22,6 +22,7 @@ def load_pinned_links() -> list[dict]:
     path = pinned_path()
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
+    # Silent on purpose: a missing file is the normal first-run state.
     except FileNotFoundError:
         return []
     except OSError as e:
