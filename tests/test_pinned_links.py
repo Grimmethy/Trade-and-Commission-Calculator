@@ -59,6 +59,30 @@ class LoaderTests(unittest.TestCase):
     def test_long_labels_are_truncated(self):
         self.assertEqual(len(self._load([{"label": "x" * 500, "href": "/a"}])[0]["label"]), pinned.MAX_LABEL)
 
+    def test_label_of_exactly_max_length_is_kept_whole(self):
+        label = "x" * pinned.MAX_LABEL
+        self.assertEqual(self._load([{"label": label, "href": "/a"}]), [{"label": label, "href": "/a"}])
+        self.assertEqual(len(self._load([{"label": "x" * (pinned.MAX_LABEL + 1), "href": "/a"}])[0]["label"]), pinned.MAX_LABEL)
+
+    def test_exactly_max_links_kept_and_one_more_dropped(self):
+        ten = [{"label": f"L{i}", "href": f"/ok/{i}"} for i in range(10)]
+        self.assertEqual(len(self._load(ten)), 10)
+        self.assertEqual(len(self._load(ten + [{"label": "extra", "href": "/extra"}])), 10)
+
+    def test_each_href_rule_rejects_its_case_alone(self):
+        self.assertEqual(self._load([{"label": "ok", "href": "/ok"}]), [{"label": "ok", "href": "/ok"}])
+        for href in ("//evil.example/x", "https://evil.example/x", "commissions/x", "/a\\b", "/a b", "/a\tb", " /a"):
+            with self.subTest(href=href):
+                self.assertEqual(self._load([{"label": "x", "href": href}]), [])
+
+    def test_unreadable_path_logs_warning_and_returns_empty(self):
+        with tempfile.TemporaryDirectory() as d:
+            with mock.patch.dict(os.environ, {"PINNED_LINKS_PATH": d}):
+                with self.assertLogs("app.pinned", level="WARNING") as cm:
+                    self.assertEqual(pinned.load_pinned_links(), [])
+        self.assertEqual(len(cm.records), 1)
+        self.assertIn("could not be read", cm.output[0])
+
 
 class HomePageTests(unittest.TestCase):
     def setUp(self):
