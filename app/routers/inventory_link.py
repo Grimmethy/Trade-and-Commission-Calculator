@@ -135,6 +135,7 @@ def status():
     try:
         return {"ok": True, "summary": _get("/api/summary")}
     except HTTPException as e:
+        logger.warning("inventory status: upstream returned %s: %s", e.status_code, e.detail)
         return {"ok": False, "error": e.detail}
     except Exception as exc:
         logger.exception("inventory status: unexpected error fetching /api/summary")
